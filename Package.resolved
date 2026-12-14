@@ -2,15 +2,6 @@
   "object": {
     "pins": [
       {
-        "package": "big-num",
-        "repositoryURL": "https://github.com/adam-fowler/big-num",
-        "state": {
-          "branch": null,
-          "revision": "9059dcab8dd001b8143bc512b4477d079e97957f",
-          "version": "2.0.3"
-        }
-      },
-      {
         "package": "CryptoSwift",
         "repositoryURL": "https://github.com/krzyzanowskim/CryptoSwift",
         "state": {
@@ -44,15 +35,6 @@
           "branch": null,
           "revision": "bb4ba815dab96d4edc1e0b86d7b9acf9ff973a84",
           "version": "4.3.1"
-        }
-      },
-      {
-        "package": "swift-srp",
-        "repositoryURL": "https://github.com/adam-fowler/swift-srp.git",
-        "state": {
-          "branch": null,
-          "revision": "8dca681a71b1a859c4e0ada43685414d4fc7f77c",
-          "version": "2.4.1"
         }
       }
     ]

@@ -41,7 +41,6 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-crypto.git", "1.0.0" ..< "5.0.0"),
-        .package(url: "https://github.com/adam-fowler/swift-srp.git", from: "2.2.0"),
         .package(url: "https://github.com/apple/swift-certificates.git", from: "1.0.0"),
         .package(url: "https://github.com/krzyzanowskim/CryptoSwift", from: "1.9.0")
     ],
@@ -60,7 +59,6 @@ let package = Package(
             name: "StosSign_Certificate",
             dependencies: [
                 .product(name: "Crypto", package: "swift-crypto"),
-                .product(name: "SRP", package: "swift-srp"),
                 .product(name: "X509", package: "swift-certificates"),
                 "StosSign_Common",
                 "StosSign_API"
@@ -77,7 +75,6 @@ let package = Package(
             dependencies: [
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "CryptoSwift", package: "CryptoSwift"),
-                .product(name: "SRP", package: "swift-srp"),
                 .product(name: "X509", package: "swift-certificates"),
                 "StosSign_API",
                 "StosSign_Common"
@@ -88,7 +85,6 @@ let package = Package(
             dependencies: [
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "CryptoSwift", package: "CryptoSwift"),
-                .product(name: "SRP", package: "swift-srp"),
                 .product(name: "X509", package: "swift-certificates"),
                 "StosSign_API",
                 "StosSign_Common"

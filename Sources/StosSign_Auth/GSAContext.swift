@@ -7,8 +7,7 @@
 
 import Foundation
 import CryptoSwift
-import Crypto
-import SRP
+import CryptoKit
 
 public final class GSAContext {
     public let username: String
@@ -21,9 +20,15 @@ public final class GSAContext {
     private(set) var publicKey: Data?
     private(set) var verificationMessage: Data?
     
-    private var clientKeys: SRPKeyPair?
-    private let configuration = SRPConfiguration<SHA256>(.N2048)
-    private lazy var client = SRPClient(configuration: configuration)
+    // RFC 5054, Appendix A: 2048-bit group with generator 2
+    private static let modulus = BigUInteger("AC6BDB41324A9A9BF166DE5E1389582FAF72B6651987EE07FC3192943DB56050A37329CBB4A099ED8193E0757767A13DD52312AB4B03310DCD7F48A9DA04FD50E8083969EDB767B0CF6095179A163AB3661A05FBD5FAAAE82918A9962F0B93B855F97993EC975EEAA80D740ADBF4FF747359D041D5C33EA71D281E446B14773BCA97B43A23FB801676BD207A436C6481F1D2B9078717461A5B9D32E688F87748544523B524B0D57D5EA77A2775D2ECFA032CFBDBF52FB3786160279004E57AE6AF874E7303CE53299CCC041C7BC308D82A5698F3A8D0C38271AE35F8E9DBFBB694B5C803D89F7AE435DE236D525F54759B65E372FCD68EF20FA7111F9E4AFF73", radix: 16)!
+    private static let generator = BigUInteger(2)
+    private var privateExponent: BigUInteger?
+    private static func padded(_ value: BigUInteger) -> Data {
+        let bytes = value.serialize()
+        return Data(repeating: 0, count: 256 - bytes.count) + bytes
+    }
+    private static func hash(_ data: Data) -> Data { Data(SHA256.hash(data: data)) }
     var isHexdecimal = false
     
     public init(username: String, password: String) {
@@ -34,74 +39,54 @@ public final class GSAContext {
     public func start() -> Data? {
         guard publicKey == nil else { return nil }
         
-        clientKeys = client.generateKeys()
-        publicKey = Data(clientKeys?.public.bytes ?? [])
+        var exponent: BigUInteger
+        repeat {
+            exponent = BigUInteger(Data((0..<32).map { _ in UInt8.random(in: .min ... .max) }))
+        } while exponent == 0
+        privateExponent = exponent
+        publicKey = Self.padded(Self.generator.power(exponent, modulus: Self.modulus))
         return publicKey
     }
-    
+
     public func makeVerificationMessage(iterations: Int = 50_000, isHexadecimal: Bool) -> Data? {
-        self.isHexdecimal = isHexadecimal
-        guard verificationMessage == nil,
-              let salt = salt,
-              let serverPublicKeyData = serverPublicKey,
-              let clientKeys = clientKeys else { return nil }
+        guard verificationMessage == nil, let a = privateExponent, let A = publicKey,
+              let salt = salt, let wireB = serverPublicKey, iterations > 0 else { return nil }
+        let n = Self.modulus
+        let b = BigUInteger(wireB)
+        guard b > 0, b < n else { return nil }
+        isHexdecimal = isHexadecimal
+        guard let passwordKey = makeAppleX(password: password, salt: salt, iterations: iterations)
+        else { return nil }
+        let hash = Self.hash
+        let x = BigUInteger(hash(salt + hash(Data([0x3a]) + passwordKey)))
         
-        let serverPublicKey = SRPKey(serverPublicKeyData.bytes)
-        
-        guard let x = makeAppleX(password: password, salt: salt, iterations: iterations) else {
-            return nil
-        }
-        
-        do {
-            let sharedSecret = try client.calculateSharedSecret(
-                // username: username,
-                password: x.bytes,
-                salt: salt.bytes,
-                clientKeys: clientKeys,
-                serverPublicKey: serverPublicKey
-            )
-            
-            sessionKey = Data(sharedSecret.bytes)
-            
-            let clientProof = client.calculateClientProof(
-                username: username,
-                salt: salt.bytes,
-                clientPublicKey: clientKeys.public,
-                serverPublicKey: serverPublicKey,
-                sharedSecret: sharedSecret
-            )
-            
-            verificationMessage = Data(clientProof)
-            return verificationMessage
-            
-        } catch {
-            print("SRP Error: \(error)")
-            return nil
-        }
+        // the scrambling parameter uses B exactly as received, the proof pads B.
+        let u = BigUInteger(hash(A + wireB))
+        guard u != 0 else { return nil }
+        let group = Self.padded(n), generator = Self.padded(Self.generator)
+        let k = BigUInteger(hash(group + generator))
+        let verifier = Self.generator.power(x, modulus: n)
+        let base = (b + n - ((k * verifier) % n)) % n
+        guard base != 0 else { return nil }
+        let secret = Self.padded(base.power(a + u * x, modulus: n))
+        let groupProof = Data(zip(hash(group), hash(generator)).map { $0 ^ $1 })
+        let identity = groupProof + hash(Data(username.utf8)) + salt
+        let proof = hash(identity + A + Self.padded(b) + hash(secret))
+        sessionKey = secret
+        verificationMessage = proof
+        privateExponent = nil
+        return proof
     }
-    
-    
-    
+
     public func verifyServerVerificationMessage(_ serverProof: Data) -> Bool {
-        guard !serverProof.isEmpty,
-              let clientKeys = clientKeys,
-              let sessionKey = sessionKey,
-              let clientProof = verificationMessage else { return false }
-        
-        do {
-            try client.verifyServerProof(
-                serverProof: serverProof.bytes,
-                clientProof: clientProof.bytes,
-                clientPublicKey: clientKeys.public,
-                sharedSecret: SRPKey(sessionKey.bytes)
-            )
-            return true
-        } catch {
-            print("Server proof verification failed: \(error)")
-            return false
-        }
+        guard let A = publicKey, let proof = verificationMessage, let secret = sessionKey,
+              serverProof.count == 32 else { return false }
+        let expected = Self.hash(A + proof + Self.hash(secret))
+        var difference: UInt8 = 0
+        for (lhs, rhs) in zip(expected, serverProof) { difference |= lhs ^ rhs }
+        return difference == 0
     }
-    
+
     private func makeAppleX(password: String, salt: Data, iterations: Int) -> Data? {
         let passwordData = Data(password.utf8)
         let digest = SHA256.hash(data: passwordData)
@@ -134,7 +119,7 @@ public final class GSAContext {
         guard let sessionKey = sessionKey, let dsid = dsid else { return nil }
         
         let key = SymmetricKey(data: sessionKey)
-        var hmac = HMAC<SHA256>(key: key)
+        var hmac = CryptoKit.HMAC<SHA256>(key: key)
         
         for string in ["apptokens", dsid, appName] {
             hmac.update(data: Data(string.utf8))
@@ -146,7 +131,7 @@ public final class GSAContext {
     internal func makeHMACKey(_ string: String) -> Data {
         guard let sessionKey = sessionKey else { return Data() }
         let key = SymmetricKey(data: sessionKey)
-        var hmac = HMAC<SHA256>(key: key)
+        var hmac = CryptoKit.HMAC<SHA256>(key: key)
         hmac.update(data: Data(string.utf8))
         return Data(hmac.finalize())
     }
@@ -164,7 +149,7 @@ extension Data {
          
         
          do {
-             let aes = try AES(key: sessionKey.bytes, blockMode: CBC(iv: iv.bytes), padding: .pkcs7)
+             let aes = try CryptoSwift.AES(key: sessionKey.bytes, blockMode: CBC(iv: iv.bytes), padding: .pkcs7)
              let decrypted = try aes.decrypt(self.bytes)
              return Data(decrypted)
          } catch {
@@ -183,10 +168,10 @@ extension Data {
         let tag = self.suffix(16)
         
         do {
-            let nonce = try AES.GCM.Nonce(data: iv)
-            let sealedBox = try AES.GCM.SealedBox(nonce: nonce, ciphertext: ciphertext, tag: tag)
+            let nonce = try CryptoKit.AES.GCM.Nonce(data: iv)
+            let sealedBox = try CryptoKit.AES.GCM.SealedBox(nonce: nonce, ciphertext: ciphertext, tag: tag)
             let key = SymmetricKey(data: sessionKey)
-            return try AES.GCM.open(sealedBox, using: key, authenticating: version)
+            return try CryptoKit.AES.GCM.open(sealedBox, using: key, authenticating: version)
         } catch {
             return nil
         }
@@ -197,10 +182,8 @@ extension Data {
     }
 }
 
-extension Crypto.Digest {
+extension CryptoKit.Digest {
     func hexadecimal() -> String {
         map { String(format: "%02hhx", $0) }.joined()
     }
 }
-
-
