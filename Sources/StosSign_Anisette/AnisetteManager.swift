@@ -13,9 +13,9 @@ import FoundationNetworking
 #endif
 
 public struct AnisetteResponse {
-    var anisette: AnisetteData
-    var adiPb: String?
-    var localIdentifier: String?
+    public var anisette: AnisetteData
+    public var adiPb: String?
+    public var localIdentifier: String?
 }
 
 public final class AnisetteManager {
