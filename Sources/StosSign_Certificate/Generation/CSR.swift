@@ -10,6 +10,8 @@ import SwiftASN1
 import X509
 import _CryptoExtras
 
+typealias X509Certificate = X509.Certificate
+
 public class CSR {
     public static func generateCSR() throws -> (data: Data?, pkey: Data?) {
         let subject = try DistinguishedName([
@@ -22,8 +24,8 @@ public class CSR {
         
         let privateKey = try _RSA.Signing.PrivateKey(keySize: .bits2048)
         
-        let privateKeyCertificate = X509.Certificate.PrivateKey(privateKey)
-        let extensions = try X509.Certificate.Extensions {
+        let privateKeyCertificate = X509Certificate.PrivateKey(privateKey)
+        let extensions = try X509Certificate.Extensions {
             //SubjectAlternativeNames([.dnsName("YOUR_DNS_NAME")])
         }
         let extensionRequest = ExtensionRequest(extensions: extensions)

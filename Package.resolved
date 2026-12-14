@@ -20,15 +20,6 @@
         }
       },
       {
-        "package": "OpenSSL",
-        "repositoryURL": "https://github.com/krzyzanowskim/OpenSSL",
-        "state": {
-          "branch": null,
-          "revision": "4b1188ba947ddc23d03b13096b9e44b804e146c9",
-          "version": "3.6.3000"
-        }
-      },
-      {
         "package": "swift-asn1",
         "repositoryURL": "https://github.com/apple/swift-asn1.git",
         "state": {

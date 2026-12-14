@@ -269,7 +269,7 @@ public final class AppleAPI: Sendable {
         return appID
     }
     
-    public func updateAppID(_ appID: AppID, capabilities: [String], team: Team, session: AppleAPISession) async throws -> AppID {
+    public func updateAppID(_ appID: AppID, capabilities: [String], team: Team, session: AppleAPISession) async throws  {
         let url = v1URL.appendingPathComponent("bundleIds").appendingPathComponent(appID.identifier)
         
         let capabilitiesPayload: [[String: Any]] = capabilities.map { capabilityId in
@@ -312,8 +312,6 @@ public final class AppleAPI: Sendable {
             }
             throw AppleAPIError.badServerResponse
         }
-        
-        return appID
     }
 
     

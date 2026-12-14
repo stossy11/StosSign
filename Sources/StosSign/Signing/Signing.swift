@@ -309,42 +309,28 @@ extension URL {
     }
 }
 
+import Foundation
+
 extension Signer {
     static func signAsync(
         appPath: String,
         provisionPath: String,
         p12Path: String,
         p12Password: String,
-        entitlements: [Entitlement: Any],
+        entitlements: [Entitlement: Any]
     ) async throws {
         #if canImport(Security)
-        let security: () async throws -> Void = {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                let status = codesignAllNested(
-                    appPath,
-                    p12Path,
-                    p12Password,
-                    provisionPath,
-                    entitlements
-                )
-                
-                if status == 0 {
-                    continuation.resume(returning: ())
-                } else {
-                    continuation.resume(throwing: NSError(
-                        domain: "CodeSign",
-                        code: Int(status),
-                        userInfo: [NSLocalizedDescriptionKey: "Signing failed"]
-                    ))
-                }
-                
-            }
-        }
-        #else
-        let security: () async throws -> Void = {}
+        let overrides = Dictionary(
+            uniqueKeysWithValues: entitlements.map { ($0.key, $0.value) }
+        )
+
+        try NativeCodeSigner.sign(
+            bundle: URL(fileURLWithPath: appPath),
+            p12: URL(fileURLWithPath: p12Path),
+            password: p12Password,
+            profile: URL(fileURLWithPath: provisionPath),
+            entitlements: overrides
+        )
         #endif
-        
-        try await security()
     }
 }
-

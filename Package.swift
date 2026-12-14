@@ -42,7 +42,6 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/apple/swift-crypto.git", "1.0.0" ..< "5.0.0"),
         .package(url: "https://github.com/adam-fowler/swift-srp.git", revision: "ce202c48f8ca68f44b71732f945eb8221d6fe135"),
-        .package(url: "https://github.com/krzyzanowskim/OpenSSL", from: "3.3.3001"),
         .package(url: "https://github.com/apple/swift-certificates.git", from: "1.0.0"),
         .package(url: "https://github.com/krzyzanowskim/CryptoSwift", from: "1.9.0")
     ],
@@ -63,10 +62,6 @@ let package = Package(
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "SRP", package: "swift-srp"),
                 .product(name: "X509", package: "swift-certificates"),
-                .target(
-                    name: "StosOpenSSL",
-                    condition: .when(platforms: [.iOS, .macOS, .tvOS, .watchOS, .macCatalyst, .visionOS])
-                ),
                 "StosSign_Common",
                 "StosSign_API"
             ]
@@ -100,15 +95,7 @@ let package = Package(
             ]
         ),
         .target(
-            name: "StosOpenSSL",
-            dependencies: [
-                .product(name: "OpenSSL", package: "OpenSSL"),
-            ],
-            path: "Sources/Dependencies/Modules/OpenSSL"
-        ),
-        .target(
             name: "StosSign_CodeSign",
-           // path: "Sources/StosSign/StosSign_CodeSign"
         ),
         .target(
             name: "StosSign_Common",
