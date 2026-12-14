@@ -7,7 +7,11 @@
 
 import Foundation
 import CryptoSwift
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 
 public final class GSAContext {
     public let username: String

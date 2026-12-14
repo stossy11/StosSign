@@ -18,24 +18,6 @@
           "revision": "9f542610331815e29cc3821d3b6f488db8715517",
           "version": "1.6.0"
         }
-      },
-      {
-        "package": "swift-certificates",
-        "repositoryURL": "https://github.com/apple/swift-certificates.git",
-        "state": {
-          "branch": null,
-          "revision": "449dbbecd0f31e82b510ada227ca152caa8b5e98",
-          "version": "1.19.4"
-        }
-      },
-      {
-        "package": "swift-crypto",
-        "repositoryURL": "https://github.com/apple/swift-crypto",
-        "state": {
-          "branch": null,
-          "revision": "bb4ba815dab96d4edc1e0b86d7b9acf9ff973a84",
-          "version": "4.3.1"
-        }
       }
     ]
   },
