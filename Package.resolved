@@ -51,8 +51,8 @@
         "repositoryURL": "https://github.com/adam-fowler/swift-srp.git",
         "state": {
           "branch": null,
-          "revision": "ce202c48f8ca68f44b71732f945eb8221d6fe135",
-          "version": null
+          "revision": "8dca681a71b1a859c4e0ada43685414d4fc7f77c",
+          "version": "2.4.1"
         }
       }
     ]
