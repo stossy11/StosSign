@@ -6,9 +6,6 @@
 //
 
 import Foundation
-#if canImport(StosOpenSSL)
-import StosOpenSSL
-#endif
 
 public final class Certificate {
     public let name: String
@@ -141,39 +138,7 @@ public final class Certificate {
     }
     
     public static func createP12(certificate: Data, privateKey: Data, password: String) -> Data? {
-#if canImport(StosOpenSSL)
-        OpenSSL_add_all_algorithms()
-        
-        var p12Pointer: UnsafeMutablePointer<UInt8>?
-        var p12Length: size_t = 0
-        
-        let success = certificate.withUnsafeBytes { certBuffer in
-            guard let certBase = certBuffer.baseAddress else { return false }
-            return privateKey.withUnsafeBytes { keyBuffer in
-                guard let keyBase = keyBuffer.baseAddress else { return false }
-                return create_p12_data(
-                    certBase.assumingMemoryBound(to: UInt8.self),
-                    Int32(certificate.count),
-                    keyBase.assumingMemoryBound(to: UInt8.self),
-                    Int32(privateKey.count),
-                    password.cString(using: .utf8),
-                    &p12Pointer,
-                    &p12Length
-                )
-            }
-        }
-        
-        guard success,
-              let pointer = p12Pointer,
-              p12Length > 0 else {
-            return nil
-        }
-        
-        defer { free(p12Pointer) }
-        return Data(bytes: pointer, count: p12Length)
-        #else
-        return Data()
-        #endif
+        return try? PKCS12Writer.create(certificate: certificate, privateKey: privateKey, password: password)
     }
     
     private static func extractCertificateData(from attributes: [String: Any]) -> Data? {
