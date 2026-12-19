@@ -107,6 +107,7 @@ public enum PKCS12Writer {
         }
         let rounds = 10000
         let salt = random(16), iv = random(16), macSalt = random(16)
+        let wide: Bytes = password.utf16.flatMap { [UInt8($0 >> 8), UInt8(truncatingIfNeeded: $0)] } + [UInt8(0), 0]
         
         // HMAC pads short keys with zeros, so a single zero is equivalent to an empty key.
         let utf8 = Array(password.utf8)
@@ -117,7 +118,12 @@ public enum PKCS12Writer {
         let prf = DERFields.seq(DERFields.oid([1,2,840,113549,2,9]), DERFields.field(5, []))
         let kdf = DERFields.seq(DERFields.oid(pkcs + [5,12]), DERFields.seq(DERFields.octets(salt), DERFields.integer(rounds), prf))
         let aes = DERFields.seq(DERFields.oid([2,16,840,1,101,3,4,1,42]), DERFields.octets(iv))
-        let encryptedKey = DERFields.seq(DERFields.seq(DERFields.oid(pkcs + [5,13]), DERFields.seq(kdf, aes)), DERFields.octets(ciphertext))
+        var encryptedKey = DERFields.seq(DERFields.seq(DERFields.oid(pkcs + [5,13]), DERFields.seq(kdf, aes)), DERFields.octets(ciphertext))
+        #if canImport(CommonCrypto)
+        if LegacyPKCS12.isNeeded {
+            encryptedKey = try LegacyPKCS12.encrypt(key, password: wide, salt: salt, rounds: rounds)
+        }
+        #endif
         let attributes = DERFields.field(49, DERFields.seq(DERFields.oid(pkcs + [9,21]), DERFields.field(49, DERFields.octets(random(20)))))
         let bag = pkcs + [12,10,1]
         let certValue = DERFields.seq(DERFields.oid(pkcs + [9,22,1]), DERFields.field(160, DERFields.octets(cert)))
@@ -127,14 +133,18 @@ public enum PKCS12Writer {
         let safe = DERFields.seq(content(bags))
 
         // RFC 7292 Appendix B. A SHA-256 MAC key needs just the first KDF block.
-        let wide: Bytes = password.utf16.flatMap { [UInt8($0 >> 8), UInt8(truncatingIfNeeded: $0)] } + [UInt8(0), 0]
         func expand(_ bytes: Bytes) -> Bytes {
             (0..<((bytes.count + 63) / 64 * 64)).map { bytes[$0 % bytes.count] }
         }
         var macKey = Bytes(repeating: 3, count: 64) + expand(macSalt) + expand(wide)
         for _ in 0..<rounds { macKey = SystemCrypto.sha256(macKey) }
         let mac = try SystemCrypto.hmac(safe, key: macKey)
-        let digest = DERFields.seq(DERFields.seq(DERFields.oid([2,16,840,1,101,3,4,2,1]), DERFields.field(5, [])), DERFields.octets(mac))
+        var digest = DERFields.seq(DERFields.seq(DERFields.oid([2,16,840,1,101,3,4,2,1]), DERFields.field(5, [])), DERFields.octets(mac))
+        #if canImport(CommonCrypto)
+        if LegacyPKCS12.isNeeded {
+            digest = LegacyPKCS12.digest(safe, password: wide, salt: macSalt, rounds: rounds)
+        }
+        #endif
         
         return Data(DERFields.seq(DERFields.integer(3), content(safe), DERFields.seq(digest, DERFields.octets(macSalt), DERFields.integer(rounds))))
     }
