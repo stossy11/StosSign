@@ -3,20 +3,24 @@ import PackageDescription
 
 var packages: [Package.Dependency] = [
     .package(url: "https://github.com/apple/swift-asn1.git", from: "1.1.0"),
-    .package(url: "https://github.com/krzyzanowskim/CryptoSwift.git", from: "1.9.0"),
+    .package(url: "https://github.com/attaswift/BigInt.git", from: "5.4.0"),
 ]
 
-let cryptoSwift = Target.Dependency.product(name: "CryptoSwift", package: "CryptoSwift")
+var commonDependencies: [Target.Dependency] = []
 var certificateDependencies: [Target.Dependency] = [
-    "StosSign_Common", "StosSign_API", cryptoSwift,
+    "StosSign_Common", "StosSign_API",
     .product(name: "SwiftASN1", package: "swift-asn1"),
 ]
-var authDependencies: [Target.Dependency] = ["StosSign_API", "StosSign_Common", cryptoSwift]
+var authDependencies: [Target.Dependency] = [
+    "StosSign_API", "StosSign_Common",
+    .product(name: "BigInt", package: "BigInt"),
+]
 
 #if !canImport(Security) || !canImport(CryptoKit) || !canImport(Darwin)
 packages += [
     .package(url: "https://github.com/apple/swift-crypto.git", "1.0.0"..<"5.0.0"),
     .package(url: "https://github.com/apple/swift-certificates.git", from: "1.0.0"),
+    .package(url: "https://github.com/krzyzanowskim/CryptoSwift.git", from: "1.9.0"),
 ]
 let portableCrypto: [Target.Dependency] = [
     .product(name: "Crypto", package: "swift-crypto"),
@@ -26,6 +30,7 @@ certificateDependencies += portableCrypto + [
     .product(name: "_CryptoExtras", package: "swift-crypto"),
 ]
 authDependencies += portableCrypto
+commonDependencies += [.product(name: "CryptoSwift", package: "CryptoSwift")]
 #endif
 
 let package = Package(
@@ -51,6 +56,6 @@ let package = Package(
         .target(name: "StosSign_Auth", dependencies: authDependencies),
         .target(name: "StosSign_Anisette", dependencies: authDependencies),
         .target(name: "StosSign_CodeSign"),
-        .target(name: "StosSign_Common"),
+        .target(name: "StosSign_Common", dependencies: commonDependencies),
     ]
 )

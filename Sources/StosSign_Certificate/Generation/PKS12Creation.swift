@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import CryptoSwift
+import StosSign_Common
 import SwiftASN1
 #if canImport(X509)
 import X509
@@ -110,11 +110,9 @@ public enum PKCS12Writer {
         
         // HMAC pads short keys with zeros, so a single zero is equivalent to an empty key.
         let utf8 = Array(password.utf8)
-        let aesKey = try PKCS5.PBKDF2(password: utf8.isEmpty ? [0] : utf8, salt: salt,
-                                      iterations: rounds, keyLength: 32, variant: .sha2(.sha256)).calculate()
+        let aesKey = try SystemCrypto.pbkdf2(password: utf8.isEmpty ? [0] : utf8, salt: salt, iterations: rounds)
         
-        let cipher = try AES(key: aesKey, blockMode: CBC(iv: iv), padding: .pkcs7)
-        let ciphertext = try cipher.encrypt(key)
+        let ciphertext = try SystemCrypto.encryptCBC(key, key: aesKey, iv: iv)
         let pkcs = [1,2,840,113549,1]
         let prf = DERFields.seq(DERFields.oid([1,2,840,113549,2,9]), DERFields.field(5, []))
         let kdf = DERFields.seq(DERFields.oid(pkcs + [5,12]), DERFields.seq(DERFields.octets(salt), DERFields.integer(rounds), prf))
@@ -134,8 +132,8 @@ public enum PKCS12Writer {
             (0..<((bytes.count + 63) / 64 * 64)).map { bytes[$0 % bytes.count] }
         }
         var macKey = Bytes(repeating: 3, count: 64) + expand(macSalt) + expand(wide)
-        for _ in 0..<rounds { macKey = macKey.sha256() }
-        let mac = try HMAC(key: macKey, variant: .sha2(.sha256)).authenticate(safe)
+        for _ in 0..<rounds { macKey = SystemCrypto.sha256(macKey) }
+        let mac = try SystemCrypto.hmac(safe, key: macKey)
         let digest = DERFields.seq(DERFields.seq(DERFields.oid([2,16,840,1,101,3,4,2,1]), DERFields.field(5, [])), DERFields.octets(mac))
         
         return Data(DERFields.seq(DERFields.integer(3), content(safe), DERFields.seq(digest, DERFields.octets(macSalt), DERFields.integer(rounds))))
