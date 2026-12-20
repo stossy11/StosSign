@@ -6,7 +6,8 @@
 //
 
 import Foundation
-import CryptoSwift
+import BigInt
+import StosSign_Common
 #if canImport(CryptoKit)
 import CryptoKit
 #else
@@ -25,10 +26,10 @@ public final class GSAContext {
     private(set) var verificationMessage: Data?
     
     // RFC 5054, Appendix A: 2048-bit group with generator 2
-    private static let modulus = BigUInteger("AC6BDB41324A9A9BF166DE5E1389582FAF72B6651987EE07FC3192943DB56050A37329CBB4A099ED8193E0757767A13DD52312AB4B03310DCD7F48A9DA04FD50E8083969EDB767B0CF6095179A163AB3661A05FBD5FAAAE82918A9962F0B93B855F97993EC975EEAA80D740ADBF4FF747359D041D5C33EA71D281E446B14773BCA97B43A23FB801676BD207A436C6481F1D2B9078717461A5B9D32E688F87748544523B524B0D57D5EA77A2775D2ECFA032CFBDBF52FB3786160279004E57AE6AF874E7303CE53299CCC041C7BC308D82A5698F3A8D0C38271AE35F8E9DBFBB694B5C803D89F7AE435DE236D525F54759B65E372FCD68EF20FA7111F9E4AFF73", radix: 16)!
-    private static let generator = BigUInteger(2)
-    private var privateExponent: BigUInteger?
-    private static func padded(_ value: BigUInteger) -> Data {
+    private static let modulus = BigUInt("AC6BDB41324A9A9BF166DE5E1389582FAF72B6651987EE07FC3192943DB56050A37329CBB4A099ED8193E0757767A13DD52312AB4B03310DCD7F48A9DA04FD50E8083969EDB767B0CF6095179A163AB3661A05FBD5FAAAE82918A9962F0B93B855F97993EC975EEAA80D740ADBF4FF747359D041D5C33EA71D281E446B14773BCA97B43A23FB801676BD207A436C6481F1D2B9078717461A5B9D32E688F87748544523B524B0D57D5EA77A2775D2ECFA032CFBDBF52FB3786160279004E57AE6AF874E7303CE53299CCC041C7BC308D82A5698F3A8D0C38271AE35F8E9DBFBB694B5C803D89F7AE435DE236D525F54759B65E372FCD68EF20FA7111F9E4AFF73", radix: 16)!
+    private static let generator = BigUInt(2)
+    private var privateExponent: BigUInt?
+    private static func padded(_ value: BigUInt) -> Data {
         let bytes = value.serialize()
         return Data(repeating: 0, count: 256 - bytes.count) + bytes
     }
@@ -43,9 +44,9 @@ public final class GSAContext {
     public func start() -> Data? {
         guard publicKey == nil else { return nil }
         
-        var exponent: BigUInteger
+        var exponent: BigUInt
         repeat {
-            exponent = BigUInteger(Data((0..<32).map { _ in UInt8.random(in: .min ... .max) }))
+            exponent = BigUInt(Data((0..<32).map { _ in UInt8.random(in: .min ... .max) }))
         } while exponent == 0
         privateExponent = exponent
         publicKey = Self.padded(Self.generator.power(exponent, modulus: Self.modulus))
@@ -56,19 +57,19 @@ public final class GSAContext {
         guard verificationMessage == nil, let a = privateExponent, let A = publicKey,
               let salt = salt, let wireB = serverPublicKey, iterations > 0 else { return nil }
         let n = Self.modulus
-        let b = BigUInteger(wireB)
+        let b = BigUInt(wireB)
         guard b > 0, b < n else { return nil }
         isHexdecimal = isHexadecimal
         guard let passwordKey = makeAppleX(password: password, salt: salt, iterations: iterations)
         else { return nil }
         let hash = Self.hash
-        let x = BigUInteger(hash(salt + hash(Data([0x3a]) + passwordKey)))
+        let x = BigUInt(hash(salt + hash(Data([0x3a]) + passwordKey)))
         
         // the scrambling parameter uses B exactly as received, the proof pads B.
-        let u = BigUInteger(hash(A + wireB))
+        let u = BigUInt(hash(A + wireB))
         guard u != 0 else { return nil }
         let group = Self.padded(n), generator = Self.padded(Self.generator)
-        let k = BigUInteger(hash(group + generator))
+        let k = BigUInt(hash(group + generator))
         let verifier = Self.generator.power(x, modulus: n)
         let base = (b + n - ((k * verifier) % n)) % n
         guard base != 0 else { return nil }
@@ -97,20 +98,17 @@ public final class GSAContext {
         
         let inputForPBKDF2: [UInt8]
         if self.isHexdecimal {
-            inputForPBKDF2 = Array(digest).toHexString().bytes
+            inputForPBKDF2 = Array(Data(digest).hexadecimal().utf8)
         } else {
             inputForPBKDF2 = Array(digest)
         }
 
         do {
-            let kdf = try PKCS5.PBKDF2(
+            let derivedKey = try SystemCrypto.pbkdf2(
                 password: inputForPBKDF2,
                 salt: Array(salt),
-                iterations: iterations,
-                keyLength: 32,
-                variant: .sha2(.sha256)
+                iterations: iterations
             )
-            let derivedKey = try kdf.calculate()
             
             return Data(derivedKey)
         } catch {
@@ -153,8 +151,7 @@ extension Data {
          
         
          do {
-             let aes = try CryptoSwift.AES(key: sessionKey.bytes, blockMode: CBC(iv: iv.bytes), padding: .pkcs7)
-             let decrypted = try aes.decrypt(self.bytes)
+             let decrypted = try SystemCrypto.decryptCBC(Array(self), key: Array(sessionKey), iv: Array(iv))
              return Data(decrypted)
          } catch {
              print("AES-CBC decryption failed: \(error)")

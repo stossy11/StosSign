@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import CryptoSwift
 import StosSign_Common
 #if canImport(FoundationNetworking)
 import FoundationNetworking
@@ -385,7 +384,7 @@ public final class AnisetteManager {
             throw AnisetteError.missingIdentifier
         }
         
-        mdLu = identifierData.sha256().hexEncodedString()
+        mdLu = Data(SystemCrypto.sha256(Array(identifierData))).hexEncodedString()
         // logger.debug("X-Apple-I-MD-LU: \(self.mdLu!)")
         
         let uuid = UUID(uuid: identifierData.withUnsafeBytes { $0.load(as: uuid_t.self) })
