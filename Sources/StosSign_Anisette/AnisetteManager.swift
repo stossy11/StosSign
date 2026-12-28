@@ -422,6 +422,8 @@ public final class AnisetteManager {
         
         request.setValue("text/x-xml-plist", forHTTPHeaderField: "Content-Type")
         request.setValue("*/*", forHTTPHeaderField: "Accept")
+        request.setValue("com.apple.dt.Xcode", forHTTPHeaderField: "X-Apple-I-Client-Bundle-Id")
+        request.setValue("Xcode", forHTTPHeaderField: "X-Apple-Client-App-Name")
         
         if let mdLu = mdLu {
             request.setValue(mdLu, forHTTPHeaderField: "X-Apple-I-MD-LU")
