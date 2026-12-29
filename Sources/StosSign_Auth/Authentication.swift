@@ -39,6 +39,7 @@ public final class Authentication {
             "pbe": false,
             "prkgen": true,
             "svct": "iCloud",
+            "capp": "Xcode",
             "loc": Locale.current.identifier,
             "X-Apple-Locale": Locale.current.identifier,
             "X-Apple-I-MD": anisetteData.oneTimePassword,
@@ -290,6 +291,8 @@ public final class Authentication {
             "X-MMe-Client-Info": anisetteData.deviceDescription,
             "Accept": "*/*",
             "User-Agent": "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.dt.Xcode/26.0)",
+            "X-Apple-I-Client-Bundle-Id": "com.apple.dt.Xcode",
+            "X-Apple-Client-App-Name": "Xcode",
             "Connection": "close"
         ]
         
@@ -355,6 +358,8 @@ public final class Authentication {
             "Content-Type": "application/x-plist",
             "User-Agent": "Xcode",
             "X-Apple-App-Info": "com.apple.gs.xcode.auth",
+            "X-Apple-I-Client-Bundle-Id": "com.apple.dt.Xcode",
+            "X-Apple-Client-App-Name": "Xcode",
             "X-Xcode-Version": "27.0 (27A5218g)",
             "X-Apple-Identity-Token": encodedIdentityToken,
             "X-Apple-I-MD-M": anisetteData.machineID,
