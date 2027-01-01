@@ -424,7 +424,7 @@ public final class AnisetteManager {
         request.setValue("*/*", forHTTPHeaderField: "Accept")
         request.setValue("com.apple.dt.Xcode", forHTTPHeaderField: "X-Apple-I-Client-Bundle-Id")
         request.setValue("Xcode", forHTTPHeaderField: "X-Apple-Client-App-Name")
-        request.setValue("C02000000000", forHTTPHeaderField: "X-Apple-I-SRL-NO")
+        request.setValue("C02000010000", forHTTPHeaderField: "X-Apple-I-SRL-NO")
         
         if let mdLu = mdLu {
             request.setValue(mdLu, forHTTPHeaderField: "X-Apple-I-MD-LU")
